@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: gold_cdc_eventos_minuto_agg
+    description: "Modelo multi-MV (SummingMergeTree) com throughput de eventos CDC por minuto e entidade."
+  - name: gold_cdc_eventos_minuto
+    description: "View consolidada de throughput CDC (snapshots, inserts, updates, deletes) por minuto e entidade."
+  - name: gold_vendas_hora_agg
+    description: "Tabela AggregatingMergeTree alimentada em tempo real por MV sobre `silver_vendas`."
+  - name: gold_vendas_hora
+    description: "View analitica de vendas e clientes unicos por hora (usa *Merge sobre `gold_vendas_hora_agg`)."
+  - name: gold_vendas_cliente_agg
+    description: "Tabela AggregatingMergeTree de vendas por cliente alimentada em tempo real."
+  - name: gold_vendas_cliente
+    description: "View analitica de vendas por cliente enriquecida via `silver_clientes FINAL`."
+  - name: gold_itens_status_minuto_agg
+    description: "Tabela SummingMergeTree de eventos de itens por minuto, status e produto."
+  - name: gold_itens_status_minuto
+    description: "View consolidada de eventos de itens por minuto e status enriquecida via `silver_produtos FINAL`."
+  - name: gold_faturamento_produto
+    description: "View analitica exata (pos-UPDATE/DELETE via FINAL) de faturamento por produto."
+  - name: gold_faturamento_diario
+    description: "View analitica exata (pos-UPDATE/DELETE via FINAL) de faturamento diario por status."

@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: silver_clientes
+    description: "Estado deduplicado de `clientes` via ReplacingMergeTree(cdc_version, is_deleted)."
+    columns:
+      - name: id
+        tests:
+          - not_null
+
+  - name: silver_produtos
+    description: "Estado deduplicado de `produtos` via ReplacingMergeTree(cdc_version, is_deleted)."
+    columns:
+      - name: id
+        tests:
+          - not_null
+
+  - name: silver_vendas
+    description: "Estado deduplicado de `vendas` via ReplacingMergeTree(cdc_version, is_deleted)."
+    columns:
+      - name: id
+        tests:
+          - not_null
+      - name: cliente_id
+        tests:
+          - not_null
+
+  - name: silver_venda_itens
+    description: "Estado deduplicado de `venda_itens` com valores liquidos/totais calculados em tempo real."
+    columns:
+      - name: id
+        tests:
+          - not_null
+      - name: venda_id
+        tests:
+          - not_null
+      - name: produto_id
+        tests:
+          - not_null

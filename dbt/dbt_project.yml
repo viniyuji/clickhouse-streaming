@@ -1,0 +1,52 @@
+name: 'clickhouse_streaming'
+version: '1.0.0'
+config-version: 2
+
+profile: 'clickhouse_streaming'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# ==============================================================================
+# Configuracoes centralizadas do ClickHouse mantidas 100% no dbt
+# (Named Collection + SASL SCRAM-SHA-256 + Kafka Sources + TTL + MVs)
+# ==============================================================================
+vars:
+  redpanda_broker: "{{ env_var('REDPANDA_INTERNAL_BROKER', 'redpanda:9092') }}"
+  debezium_topic_prefix: "{{ env_var('DEBEZIUM_TOPIC_PREFIX', 'cdc') }}"
+  kafka_named_collection: "redpanda_kafka"
+  kafka_format: "JSONEachRow"
+  kafka_num_consumers: 1
+  kafka_max_block_size: 1048576
+  kafka_handle_error_mode: "stream"
+  kafka_security_protocol: "sasl_plaintext"
+  kafka_sasl_mechanism: "SCRAM-SHA-256"
+  kafka_sasl_username: "{{ env_var('REDPANDA_CLICKHOUSE_USER', 'clickhouse') }}"
+  kafka_sasl_password: "{{ env_var('REDPANDA_CLICKHOUSE_PASSWORD', 'clickhouse_rp_secret') }}"
+  kafka_auto_offset_reset: "earliest"
+  recreate_kafka_tables: false
+  bronze_ttl_days: 30
+
+# Garante databases, Named Collection (SASL) e tabelas ENGINE = Kafka antes dos modelos
+on-run-start:
+  - "{{ clickhouse_bootstrap() }}"
+
+models:
+  clickhouse_streaming:
+    bronze:
+      +schema: bronze
+      +tags: ["bronze", "streaming"]
+    silver:
+      +schema: silver
+      +tags: ["silver", "streaming"]
+    gold:
+      +schema: gold
+      +tags: ["gold", "analytics"]

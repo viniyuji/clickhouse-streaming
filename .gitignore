@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/dbt_internal_packages/
+dbt/logs/
+dbt/.user.yml
+logs/
+
+
+# AI
+.claude
+.cursor

@@ -1,0 +1,23 @@
+[project]
+name = "clickhouse-streaming"
+version = "0.1.0"
+description = "Streaming data platform with PostgreSQL CDC, Debezium, Redpanda (SASL), ClickHouse and dbt"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "clickhouse-connect>=0.8.0",
+    "dbt-clickhouse>=1.10.0",
+    "faker>=33.0.0",
+    "psycopg[binary]>=3.2.0",
+    "python-dotenv>=1.0.0",
+    "rich>=13.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.11.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"

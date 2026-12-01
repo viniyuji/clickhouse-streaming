@@ -1,0 +1,234 @@
+name: clickhouse-streaming
+
+services:
+  # ============================================================================
+  # 1. PostgreSQL com CDC (Logical Replication) habilitado
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: cs-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DEBEZIUM_USER: ${POSTGRES_DEBEZIUM_USER}
+      POSTGRES_DEBEZIUM_PASSWORD: ${POSTGRES_DEBEZIUM_PASSWORD}
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - streaming_net
+
+  # ============================================================================
+  # 2. Redpanda com autenticacao SASL SCRAM-SHA-256 e ACLs
+  # ============================================================================
+  redpanda:
+    image: redpandadata/redpanda:v24.3.7
+    container_name: cs-redpanda
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:${REDPANDA_EXTERNAL_PORT}
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://localhost:18082
+      - --schema-registry-addr
+      - internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr
+      - redpanda:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --mode
+      - dev-container
+      - --default-log-level=warn
+    ports:
+      - "${REDPANDA_EXTERNAL_PORT}:19092"
+      - "${REDPANDA_ADMIN_PORT}:9644"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+      - ./infra/redpanda/bootstrap.yaml:/etc/redpanda/.bootstrap.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --api-urls localhost:9644 | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - streaming_net
+
+  # Bootstrap idempotente de usuarios SCRAM-SHA-256, ACLs e topicos CDC
+  redpanda-init:
+    image: redpandadata/redpanda:v24.3.7
+    container_name: cs-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      REDPANDA_ADMIN_USER: ${REDPANDA_ADMIN_USER}
+      REDPANDA_ADMIN_PASSWORD: ${REDPANDA_ADMIN_PASSWORD}
+      REDPANDA_DEBEZIUM_USER: ${REDPANDA_DEBEZIUM_USER}
+      REDPANDA_DEBEZIUM_PASSWORD: ${REDPANDA_DEBEZIUM_PASSWORD}
+      REDPANDA_CLICKHOUSE_USER: ${REDPANDA_CLICKHOUSE_USER}
+      REDPANDA_CLICKHOUSE_PASSWORD: ${REDPANDA_CLICKHOUSE_PASSWORD}
+      DEBEZIUM_TOPIC_PREFIX: ${DEBEZIUM_TOPIC_PREFIX}
+    entrypoint: ["/bin/bash", "/scripts/init-security.sh"]
+    volumes:
+      - ./infra/redpanda/init-security.sh:/scripts/init-security.sh:ro
+    restart: "no"
+    networks:
+      - streaming_net
+
+  # ============================================================================
+  # 3. Redpanda Console (UI de observabilidade de topicos, ACLs e Debezium)
+  # ============================================================================
+  redpanda-console:
+    image: redpandadata/console:v2.8.4
+    container_name: cs-redpanda-console
+    restart: unless-stopped
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      CONFIG_FILEPATH: /etc/console/config.yaml
+      KAFKA_SASL_USERNAME: ${REDPANDA_ADMIN_USER}
+      KAFKA_SASL_PASSWORD: ${REDPANDA_ADMIN_PASSWORD}
+    ports:
+      - "${REDPANDA_CONSOLE_PORT}:8080"
+    volumes:
+      - ./infra/redpanda/console-config.yaml:/etc/console/config.yaml:ro
+    networks:
+      - streaming_net
+
+  # ============================================================================
+  # 4. Kafka Connect + Debezium Postgres Connector
+  # ============================================================================
+  debezium:
+    image: quay.io/debezium/connect:2.7.3.Final
+    container_name: cs-debezium
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      BOOTSTRAP_SERVERS: ${REDPANDA_INTERNAL_BROKER}
+      GROUP_ID: connect-cluster
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      # Autenticacao SASL SCRAM-SHA-256 (worker, producer, consumer e admin)
+      CONNECT_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_SASL_MECHANISM: SCRAM-SHA-256
+      CONNECT_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"${REDPANDA_DEBEZIUM_USER}\" password=\"${REDPANDA_DEBEZIUM_PASSWORD}\";"
+      CONNECT_PRODUCER_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_PRODUCER_SASL_MECHANISM: SCRAM-SHA-256
+      CONNECT_PRODUCER_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"${REDPANDA_DEBEZIUM_USER}\" password=\"${REDPANDA_DEBEZIUM_PASSWORD}\";"
+      CONNECT_CONSUMER_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_CONSUMER_SASL_MECHANISM: SCRAM-SHA-256
+      CONNECT_CONSUMER_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"${REDPANDA_DEBEZIUM_USER}\" password=\"${REDPANDA_DEBEZIUM_PASSWORD}\";"
+      CONNECT_ADMIN_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      CONNECT_ADMIN_SASL_MECHANISM: SCRAM-SHA-256
+      CONNECT_ADMIN_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"${REDPANDA_DEBEZIUM_USER}\" password=\"${REDPANDA_DEBEZIUM_PASSWORD}\";"
+    ports:
+      - "${DEBEZIUM_CONNECT_PORT}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - streaming_net
+
+  # Registro idempotente do conector PostgreSQL CDC via REST API
+  debezium-init:
+    image: curlimages/curl:8.11.1
+    container_name: cs-debezium-init
+    depends_on:
+      debezium:
+        condition: service_healthy
+    environment:
+      CONNECT_URL: http://debezium:8083
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DEBEZIUM_USER: ${POSTGRES_DEBEZIUM_USER}
+      POSTGRES_DEBEZIUM_PASSWORD: ${POSTGRES_DEBEZIUM_PASSWORD}
+      DEBEZIUM_TOPIC_PREFIX: ${DEBEZIUM_TOPIC_PREFIX}
+    entrypoint: ["/bin/sh", "/scripts/register-connector.sh"]
+    volumes:
+      - ./infra/debezium/register-connector.sh:/scripts/register-connector.sh:ro
+    restart: "no"
+    networks:
+      - streaming_net
+
+  # ============================================================================
+  # 5. ClickHouse (Engine Kafka + Materialized Views gerenciadas via dbt)
+  # ============================================================================
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    container_name: cs-clickhouse
+    restart: unless-stopped
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "${CLICKHOUSE_HTTP_PORT}:8123"
+      - "${CLICKHOUSE_NATIVE_PORT}:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./infra/clickhouse/users.d/access.xml:/etc/clickhouse-server/users.d/access.xml:ro
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - streaming_net
+
+volumes:
+  postgres_data:
+  redpanda_data:
+  clickhouse_data:
+
+networks:
+  streaming_net:
+    driver: bridge

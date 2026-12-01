@@ -1,0 +1,104 @@
+version: 2
+
+sources:
+  - name: kafka
+    schema: kafka
+    description: >-
+      Tabelas ClickHouse ENGINE = Kafka conectadas aos topicos CDC do Redpanda.
+      O DDL e criado e mantido automaticamente pelo dbt via hook `on-run-start` (`clickhouse_bootstrap`).
+    tables:
+      - name: kafka_clientes
+        description: "Stream CDC (JSONEachRow) do topico `public.clientes`."
+        config:
+          meta:
+            kafka_topic: "public.clientes"
+            kafka_group_name: "clickhouse_clientes_consumer"
+        columns:
+          - name: id
+            data_type: Int64
+          - name: nome
+            data_type: String
+          - name: documento
+            data_type: String
+          - name: __op
+            data_type: LowCardinality(String)
+          - name: __source_ts_ms
+            data_type: Int64
+          - name: __ts_ms
+            data_type: Int64
+          - name: __deleted
+            data_type: LowCardinality(String)
+
+      - name: kafka_produtos
+        description: "Stream CDC (JSONEachRow) do topico `public.produtos`."
+        config:
+          meta:
+            kafka_topic: "public.produtos"
+            kafka_group_name: "clickhouse_produtos_consumer"
+        columns:
+          - name: id
+            data_type: Int64
+          - name: nome
+            data_type: String
+          - name: cod_barras
+            data_type: String
+          - name: __op
+            data_type: LowCardinality(String)
+          - name: __source_ts_ms
+            data_type: Int64
+          - name: __ts_ms
+            data_type: Int64
+          - name: __deleted
+            data_type: LowCardinality(String)
+
+      - name: kafka_vendas
+        description: "Stream CDC (JSONEachRow) do topico `public.vendas`."
+        config:
+          meta:
+            kafka_topic: "public.vendas"
+            kafka_group_name: "clickhouse_vendas_consumer"
+        columns:
+          - name: id
+            data_type: Int64
+          - name: cliente_id
+            data_type: Int64
+          - name: data_venda
+            data_type: String
+          - name: __op
+            data_type: LowCardinality(String)
+          - name: __source_ts_ms
+            data_type: Int64
+          - name: __ts_ms
+            data_type: Int64
+          - name: __deleted
+            data_type: LowCardinality(String)
+
+      - name: kafka_venda_itens
+        description: "Stream CDC (JSONEachRow) do topico `public.venda_itens`."
+        config:
+          meta:
+            kafka_topic: "public.venda_itens"
+            kafka_group_name: "clickhouse_venda_itens_consumer"
+        columns:
+          - name: id
+            data_type: Int64
+          - name: venda_id
+            data_type: Int64
+          - name: produto_id
+            data_type: Int64
+          - name: valor
+            data_type: String
+          - name: desconto
+            data_type: String
+          - name: quantidade
+            data_type: Int32
+          - name: status
+            data_type: LowCardinality(String)
+          - name: __op
+            data_type: LowCardinality(String)
+          - name: __source_ts_ms
+            data_type: Int64
+          - name: __ts_ms
+            data_type: Int64
+          - name: __deleted
+            data_type: LowCardinality(String)

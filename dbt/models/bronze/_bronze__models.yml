@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: bronze_clientes
+    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `clientes`."
+    columns:
+      - name: id
+        tests:
+          - not_null
+      - name: cdc_version
+        tests:
+          - not_null
+
+  - name: bronze_produtos
+    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `produtos`."
+    columns:
+      - name: id
+        tests:
+          - not_null
+      - name: cdc_version
+        tests:
+          - not_null
+
+  - name: bronze_vendas
+    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `vendas`."
+    columns:
+      - name: id
+        tests:
+          - not_null
+      - name: cliente_id
+        tests:
+          - not_null
+
+  - name: bronze_venda_itens
+    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `venda_itens`."
+    columns:
+      - name: id
+        tests:
+          - not_null
+      - name: venda_id
+        tests:
+          - not_null
+      - name: produto_id
+        tests:
+          - not_null
+
+  - name: bronze_dlq
+    description: "Dead Letter Queue unificada para mensagens com erro de parsing em qualquer tabela Kafka."
