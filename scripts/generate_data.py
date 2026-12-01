@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gerador de dados sinteticos (Faker pt_BR) para PostgreSQL com suporte a carga inicial e streaming CDC."""
+"""Synthetic data generator (Faker) for PostgreSQL supporting batch seed and CDC streaming."""
 
 from __future__ import annotations
 
@@ -73,9 +73,9 @@ class Stats:
         default_factory=lambda: {"clientes": 0, "produtos": 0, "vendas": 0, "venda_itens": 0}
     )
 
-    def print_summary(self, title: str = "Resumo de Operacoes CDC") -> None:
+    def print_summary(self, title: str = "CDC Operations Summary") -> None:
         table = Table(title=title)
-        table.add_column("Tabela", style="cyan")
+        table.add_column("Table", style="cyan")
         table.add_column("INSERT", justify="right", style="green")
         table.add_column("UPDATE", justify="right", style="yellow")
         table.add_column("DELETE", justify="right", style="red")
@@ -125,7 +125,7 @@ def insert_cliente(cur: psycopg.Cursor, fake: Faker, stats: Stats) -> int:
         if row is not None:
             stats.inserts["clientes"] += 1
             return int(row[0])
-    raise RuntimeError("Nao foi possivel gerar documento unico para cliente.")
+    raise RuntimeError("Failed to generate a unique document for cliente.")
 
 
 def insert_produto(cur: psycopg.Cursor, fake: Faker, stats: Stats) -> int:
@@ -145,7 +145,7 @@ def insert_produto(cur: psycopg.Cursor, fake: Faker, stats: Stats) -> int:
         if row is not None:
             stats.inserts["produtos"] += 1
             return int(row[0])
-    raise RuntimeError("Nao foi possivel gerar cod_barras unico para produto.")
+    raise RuntimeError("Failed to generate a unique barcode for produto.")
 
 
 def insert_venda_com_itens(
@@ -202,7 +202,7 @@ def load_existing_ids(cur: psycopg.Cursor, table_name: str) -> list[int]:
 def run_seed(args: argparse.Namespace, fake: Faker) -> None:
     stats = Stats()
     console.print(
-        f"[bold cyan]Iniciando carga inicial (seed):[/bold cyan] "
+        f"[bold cyan]Starting initial batch load (seed):[/bold cyan] "
         f"{args.clientes} clientes, {args.produtos} produtos, {args.vendas} vendas..."
     )
 
@@ -217,18 +217,18 @@ def run_seed(args: argparse.Namespace, fake: Faker) -> None:
             produto_ids = load_existing_ids(cur, "produtos")
 
             if not cliente_ids or not produto_ids:
-                raise RuntimeError("Clientes e produtos precisam existir antes de gerar vendas.")
+                raise RuntimeError("Clientes and produtos must exist before generating vendas.")
 
             now = datetime.now(UTC)
             for _ in range(args.vendas):
-                # Distribui vendas nas ultimas 48h para popular agregacoes por hora/dia
+                # Spread sales over the last 48h to populate hourly/daily aggregations
                 offset_seconds = random.randint(0, 48 * 3600)
                 data_venda = now - timedelta(seconds=offset_seconds)
                 insert_venda_com_itens(cur, cliente_ids, produto_ids, stats, data_venda=data_venda)
 
         conn.commit()
 
-    stats.print_summary("Carga Inicial (Seed) Concluida")
+    stats.print_summary("Initial Seed Load Completed")
 
 
 def apply_random_mutation(
@@ -328,7 +328,7 @@ def run_stream(args: argparse.Namespace, fake: Faker) -> None:
     def handle_signal(_signum: int, _frame: object) -> None:
         nonlocal running
         running = False
-        console.print("\n[yellow]Sinal de parada recebido. Encerrando gerador com seguranca...[/yellow]")
+        console.print("\n[yellow]Stop signal received. Shutting down generator gracefully...[/yellow]")
 
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
@@ -338,10 +338,10 @@ def run_stream(args: argparse.Namespace, fake: Faker) -> None:
     event_count = 0
 
     console.print(
-        f"[bold green]Iniciando streaming CDC[/bold green] "
-        f"(taxa={args.rate:.1f} ops/s, mutacoes={args.mutation_ratio * 100:.0f}%, "
-        f"limite={'infinito' if max_events is None else max_events}). "
-        f"Pressione Ctrl+C para parar."
+        f"[bold green]Starting CDC streaming[/bold green] "
+        f"(rate={args.rate:.1f} ops/s, mutations={args.mutation_ratio * 100:.0f}%, "
+        f"limit={'unlimited' if max_events is None else max_events}). "
+        f"Press Ctrl+C to stop."
     )
 
     with get_connection() as conn:
@@ -349,7 +349,7 @@ def run_stream(args: argparse.Namespace, fake: Faker) -> None:
             cliente_ids = load_existing_ids(cur, "clientes")
             produto_ids = load_existing_ids(cur, "produtos")
 
-            # Garante base minima caso o usuario rode stream antes de seed
+            # Ensure a minimal base dataset if stream is run before seed
             if len(cliente_ids) < 5:
                 for _ in range(5 - len(cliente_ids)):
                     cliente_ids.append(insert_cliente(cur, fake, stats))
@@ -373,7 +373,7 @@ def run_stream(args: argparse.Namespace, fake: Faker) -> None:
                     desc = f"INSERT produtos(id={pid})"
                 else:
                     vid, items = insert_venda_com_itens(cur, cliente_ids, produto_ids, stats)
-                    desc = f"INSERT vendas(id={vid}) + {len(items)} itens"
+                    desc = f"INSERT vendas(id={vid}) + {len(items)} items"
 
             conn.commit()
             event_count += 1
@@ -382,45 +382,45 @@ def run_stream(args: argparse.Namespace, fake: Faker) -> None:
             if running and (max_events is None or event_count < max_events):
                 time.sleep(delay)
 
-    stats.print_summary("Resumo do Streaming CDC")
+    stats.print_summary("CDC Streaming Summary")
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Gerador de dados Faker para PostgreSQL (clientes, produtos, vendas, venda_itens)."
+        description="Faker data generator for PostgreSQL (clientes, produtos, vendas, venda_itens)."
     )
     parser.add_argument(
         "--mode",
         choices=["seed", "stream"],
         default="stream",
-        help="Modo de execucao: 'seed' (carga inicial em lote) ou 'stream' (eventos continuos CDC).",
+        help="Execution mode: 'seed' (initial batch load) or 'stream' (continuous CDC events).",
     )
-    parser.add_argument("--clientes", type=int, default=30, help="Qtd de clientes no modo seed.")
-    parser.add_argument("--produtos", type=int, default=20, help="Qtd de produtos no modo seed.")
-    parser.add_argument("--vendas", type=int, default=50, help="Qtd de vendas no modo seed.")
+    parser.add_argument("--clientes", type=int, default=30, help="Number of clientes in seed mode.")
+    parser.add_argument("--produtos", type=int, default=20, help="Number of produtos in seed mode.")
+    parser.add_argument("--vendas", type=int, default=50, help="Number of vendas in seed mode.")
     parser.add_argument(
         "--rate",
         type=float,
         default=2.0,
-        help="Operacoes por segundo no modo stream (padrao: 2.0).",
+        help="Operations per second in stream mode (default: 2.0).",
     )
     parser.add_argument(
         "--mutation-ratio",
         type=float,
         default=0.25,
-        help="Proporcao de eventos UPDATE/DELETE no modo stream (0.0 a 1.0, padrao: 0.25).",
+        help="Ratio of UPDATE/DELETE events in stream mode (0.0 to 1.0, default: 0.25).",
     )
     parser.add_argument(
         "--max-events",
         type=int,
         default=None,
-        help="Numero maximo de eventos no modo stream (padrao: ilimitado).",
+        help="Maximum number of events in stream mode (default: unlimited).",
     )
     parser.add_argument(
         "--random-seed",
         type=int,
         default=None,
-        help="Seed opcional para reproducibilidade.",
+        help="Optional random seed for reproducibility.",
     )
     return parser.parse_args(argv)
 

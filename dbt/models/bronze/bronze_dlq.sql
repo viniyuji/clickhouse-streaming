@@ -10,9 +10,9 @@
     )
 }}
 
--- Modelo multi-MV: cria a tabela alvo `bronze.bronze_dlq` e 4 Materialized Views
+-- Multi-MV model: creates the target table `bronze.bronze_dlq` and 4 Materialized Views
 -- (`bronze_dlq_clientes`, `bronze_dlq_produtos`, `bronze_dlq_vendas`, `bronze_dlq_venda_itens`)
--- capturando erros de parsing quando `kafka_handle_error_mode = 'stream'`.
+-- capturing parse errors when `kafka_handle_error_mode = 'stream'`.
 {%- for entity in ['clientes', 'produtos', 'vendas', 'venda_itens'] %}
 -- {{ entity }}:begin
 SELECT

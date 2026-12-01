@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: bronze_clientes
-    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `clientes`."
+    description: "Immutable CDC event log (append-only MergeTree) for `clientes`."
     columns:
       - name: id
         tests:
@@ -12,7 +12,7 @@ models:
           - not_null
 
   - name: bronze_produtos
-    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `produtos`."
+    description: "Immutable CDC event log (append-only MergeTree) for `produtos`."
     columns:
       - name: id
         tests:
@@ -22,7 +22,7 @@ models:
           - not_null
 
   - name: bronze_vendas
-    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `vendas`."
+    description: "Immutable CDC event log (append-only MergeTree) for `vendas`."
     columns:
       - name: id
         tests:
@@ -32,7 +32,7 @@ models:
           - not_null
 
   - name: bronze_venda_itens
-    description: "Log CDC imutavel (append-only MergeTree) de eventos da tabela `venda_itens`."
+    description: "Immutable CDC event log (append-only MergeTree) for `venda_itens`."
     columns:
       - name: id
         tests:
@@ -45,4 +45,4 @@ models:
           - not_null
 
   - name: bronze_dlq
-    description: "Dead Letter Queue unificada para mensagens com erro de parsing em qualquer tabela Kafka."
+    description: "Unified Dead Letter Queue capturing malformed Kafka messages across all CDC topics."

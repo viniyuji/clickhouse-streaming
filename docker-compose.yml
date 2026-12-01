@@ -2,7 +2,7 @@ name: clickhouse-streaming
 
 services:
   # ============================================================================
-  # 1. PostgreSQL com CDC (Logical Replication) habilitado
+  # 1. PostgreSQL with CDC (Logical Replication) enabled
   # ============================================================================
   postgres:
     image: postgres:16-alpine
@@ -36,7 +36,7 @@ services:
       - streaming_net
 
   # ============================================================================
-  # 2. Redpanda com autenticacao SASL SCRAM-SHA-256 e ACLs
+  # 2. Redpanda with SASL SCRAM-SHA-256 authentication and ACLs
   # ============================================================================
   redpanda:
     image: redpandadata/redpanda:v24.3.7
@@ -80,7 +80,7 @@ services:
     networks:
       - streaming_net
 
-  # Bootstrap idempotente de usuarios SCRAM-SHA-256, ACLs e topicos CDC
+  # Idempotent bootstrap of SCRAM-SHA-256 users, ACLs, and CDC topics
   redpanda-init:
     image: redpandadata/redpanda:v24.3.7
     container_name: cs-redpanda-init
@@ -103,7 +103,7 @@ services:
       - streaming_net
 
   # ============================================================================
-  # 3. Redpanda Console (UI de observabilidade de topicos, ACLs e Debezium)
+  # 3. Redpanda Console (Web UI for topics, ACLs, and Debezium)
   # ============================================================================
   redpanda-console:
     image: redpandadata/console:v2.8.4
@@ -148,7 +148,7 @@ services:
       VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
       CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
-      # Autenticacao SASL SCRAM-SHA-256 (worker, producer, consumer e admin)
+      # SASL SCRAM-SHA-256 authentication (worker, producer, consumer, and admin)
       CONNECT_SECURITY_PROTOCOL: SASL_PLAINTEXT
       CONNECT_SASL_MECHANISM: SCRAM-SHA-256
       CONNECT_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"${REDPANDA_DEBEZIUM_USER}\" password=\"${REDPANDA_DEBEZIUM_PASSWORD}\";"
@@ -171,7 +171,7 @@ services:
     networks:
       - streaming_net
 
-  # Registro idempotente do conector PostgreSQL CDC via REST API
+  # Idempotent registration of the PostgreSQL CDC connector via REST API
   debezium-init:
     image: curlimages/curl:8.11.1
     container_name: cs-debezium-init
@@ -192,7 +192,7 @@ services:
       - streaming_net
 
   # ============================================================================
-  # 5. ClickHouse (Engine Kafka + Materialized Views gerenciadas via dbt)
+  # 5. ClickHouse (Kafka Engine + Materialized Views managed via dbt)
   # ============================================================================
   clickhouse:
     image: clickhouse/clickhouse-server:24.8-alpine

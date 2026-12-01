@@ -3,7 +3,7 @@ set -euo pipefail
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
     -- =========================================================================
-    -- 1. Tabelas de dominio (clientes, produtos, vendas, venda_itens)
+    -- 1. Domain tables (clientes, produtos, vendas, venda_itens)
     -- =========================================================================
     CREATE TABLE IF NOT EXISTS public.clientes (
         id BIGSERIAL PRIMARY KEY,
@@ -33,7 +33,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
         status VARCHAR(32) NOT NULL
     );
 
-    -- Indices auxiliares para o gerador e consultas transacionais
+    -- Helper indexes for the data generator and transactional queries
     CREATE INDEX IF NOT EXISTS idx_vendas_cliente_id ON public.vendas(cliente_id);
     CREATE INDEX IF NOT EXISTS idx_vendas_data_venda ON public.vendas(data_venda);
     CREATE INDEX IF NOT EXISTS idx_venda_itens_venda_id ON public.venda_itens(venda_id);
@@ -41,10 +41,10 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
     CREATE INDEX IF NOT EXISTS idx_venda_itens_status ON public.venda_itens(status);
 
     -- =========================================================================
-    -- 2. Configuracao de CDC (REPLICA IDENTITY FULL + Publication + Role)
+    -- 2. CDC configuration (REPLICA IDENTITY FULL + Publication + Role)
     -- =========================================================================
-    -- REPLICA IDENTITY FULL garante envio de todas as colunas em UPDATE/DELETE
-    -- para o SMT ExtractNewRecordState (delete.handling.mode=rewrite).
+    -- REPLICA IDENTITY FULL ensures all columns are emitted on UPDATE/DELETE
+    -- for the ExtractNewRecordState SMT (delete.handling.mode=rewrite).
     ALTER TABLE public.clientes REPLICA IDENTITY FULL;
     ALTER TABLE public.produtos REPLICA IDENTITY FULL;
     ALTER TABLE public.vendas REPLICA IDENTITY FULL;

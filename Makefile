@@ -12,51 +12,51 @@ DBT := uv run dbt
 
 .PHONY: help setup up down clean logs bootstrap dbt-run dbt-test dbt-docs seed stream status psql clickhouse
 
-help: ## Lista os comandos disponiveis
+help: ## List available commands
 	@grep -hE '^[a-zA-Z0-9_-]+:.*##' Makefile | awk -F ':.*## ' '{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-setup: ## Cria .env (se nao existir) e instala dependencias com uv
+setup: ## Create .env (if missing) and sync Python dependencies with uv
 	@[ -f .env ] || cp .env.example .env
 	uv sync
 
-up: ## Sobe toda a infraestrutura Docker
+up: ## Start all Docker infrastructure services
 	@[ -f .env ] || cp .env.example .env
 	docker compose up -d --wait
 
-down: ## Para e remove os conteineres (preserva volumes)
+down: ## Stop and remove containers (preserve volumes)
 	docker compose down
 
-clean: ## Para os conteineres e apaga volumes (reset total)
+clean: ## Stop containers and remove volumes (full reset)
 	docker compose down -v --remove-orphans
 
-logs: ## Mostra logs (opcional: SERVICE=clickhouse)
+logs: ## Follow container logs (optional: SERVICE=clickhouse)
 	docker compose logs -f $(SERVICE)
 
-bootstrap: setup up dbt-run seed ## Sobe tudo do zero (setup + up + dbt-run + seed + status)
+bootstrap: setup up dbt-run seed ## Full setup from scratch (setup + up + dbt-run + seed + status)
 	@sleep 3
 	@$(MAKE) status
 
-dbt-run: ## Cria/atualiza ClickHouse via dbt (opcional: ARGS="--full-refresh --vars '{\"recreate_kafka_tables\": true}'")
+dbt-run: ## Sync ClickHouse via dbt (optional: ARGS="--full-refresh --vars '{\"recreate_kafka_tables\": true}'")
 	$(DBT) run $(ARGS)
 
-dbt-test: ## Executa os testes de qualidade do dbt
+dbt-test: ## Run dbt data quality tests
 	$(DBT) test
 
-dbt-docs: ## Gera e abre a documentacao/DAG do dbt (porta 8088)
+dbt-docs: ## Generate and serve dbt docs and lineage DAG (port 8088)
 	$(DBT) docs generate
 	$(DBT) docs serve --port 8088
 
-seed: ## Carga inicial com Faker no Postgres (opcional: ARGS="--vendas 100")
+seed: ## Initial Faker batch load into Postgres (optional: ARGS="--vendas 100")
 	uv run python scripts/generate_data.py --mode seed $(ARGS)
 
-stream: ## Gera eventos CDC continuos com Faker (opcional: ARGS="--rate 5 --max-events 20")
+stream: ## Stream continuous Faker CDC events (optional: ARGS="--rate 5 --max-events 20")
 	uv run python scripts/generate_data.py --mode stream $(ARGS)
 
-status: ## Verifica Debezium, paridade Postgres/ClickHouse, DLQ e Gold
+status: ## Check Debezium status, Postgres/ClickHouse parity, DLQ, and Gold
 	uv run python scripts/check_pipeline.py
 
-psql: ## Abre shell psql no Postgres
+psql: ## Open interactive psql shell on Postgres
 	docker compose exec postgres psql -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-vendas_db}
 
-clickhouse: ## Abre clickhouse-client autenticado
+clickhouse: ## Open authenticated clickhouse-client shell
 	docker compose exec clickhouse clickhouse-client --user $${CLICKHOUSE_USER:-admin} --password $${CLICKHOUSE_PASSWORD:-clickhouse_secret}

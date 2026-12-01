@@ -7,9 +7,9 @@
     )
 }}
 
--- Modelo multi-MV: cria a tabela alvo `gold.gold_cdc_eventos_minuto_agg` e 4 MVs
--- (`..._clientes`, `..._produtos`, `..._vendas`, `..._venda_itens`) para monitorar
--- throughput de eventos CDC por minuto e entidade.
+-- Multi-MV model: creates the target table `gold.gold_cdc_eventos_minuto_agg` and 4 MVs
+-- (`..._clientes`, `..._produtos`, `..._vendas`, `..._venda_itens`) to monitor
+-- CDC event throughput per minute and entity.
 {%- for entity in ['clientes', 'produtos', 'vendas', 'venda_itens'] %}
 -- {{ entity }}:begin
 SELECT

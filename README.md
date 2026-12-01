@@ -1,9 +1,9 @@
 # ClickHouse Streaming Platform
 
-Plataforma de dados com suporte a streaming CDC de ponta a ponta:
+End-to-end CDC streaming data platform built with PostgreSQL, Debezium, Redpanda, ClickHouse, and dbt:
 
 ```text
-Faker (Python/uv)
+Faker (Python / uv)
    │ INSERT / UPDATE / DELETE
    ▼
 PostgreSQL 16 (wal_level=logical, REPLICA IDENTITY FULL, dbz_publication)
@@ -12,68 +12,68 @@ PostgreSQL 16 (wal_level=logical, REPLICA IDENTITY FULL, dbz_publication)
 Kafka Connect + Debezium 2.7 (ExtractNewRecordState SMT -> JSONEachRow)
    │ SASL SCRAM-SHA-256 + ACLs
    ▼
-Redpanda (4 tópicos cdc.public.*) ──► Redpanda Console (http://localhost:8080)
-   │ SASL SCRAM-SHA-256 via Named Collection gerenciada pelo dbt
+Redpanda (4 cdc.public.* topics) ──► Redpanda Console (http://localhost:8080)
+   │ SASL SCRAM-SHA-256 via dbt-managed Named Collection
    ▼
-ClickHouse 24.8 (100% da topologia gerenciada pelo dbt)
-   ├── kafka.*   : 4 tabelas ENGINE = Kafka declaradas como dbt sources (_kafka__sources.yml, DDL via on-run-start)
-   ├── bronze.*  : 4 MVs + MergeTree append-only (log CDC + metadados Kafka + TTL) + bronze_dlq (multi-MV)
+ClickHouse 24.8 (streaming topology managed by dbt)
+   ├── kafka.*   : 4 ENGINE = Kafka tables declared as dbt sources (_kafka__sources.yml, DDL via on-run-start)
+   ├── bronze.*  : 4 MVs + append-only MergeTree (CDC event log + Kafka metadata + TTL) + bronze_dlq (multi-MV)
    ├── silver.*  : 4 MVs + ReplacingMergeTree(cdc_version, is_deleted)
-   └── gold.*    : MVs AggregatingMergeTree / SummingMergeTree (incluindo multi-MV CDC) + Views analíticas deduplicadas
+   └── gold.*    : AggregatingMergeTree / SummingMergeTree MVs (including multi-MV CDC) + deduplicated analytical views
 ```
 
-## Modelo de Dados (PostgreSQL)
+## Source Data Model (PostgreSQL)
 
 - `clientes` (`id`, `nome`, `documento`)
 - `produtos` (`id`, `nome`, `cod_barras`)
 - `vendas` (`id`, `cliente_id`, `data_venda`)
 - `venda_itens` (`id`, `venda_id`, `produto_id`, `valor`, `desconto`, `quantidade`, `status`)
 
-## Configurações do ClickHouse mantidas no dbt
+## ClickHouse Configuration Managed in dbt
 
-Praticamente toda a configuração do ClickHouse vive em `dbt/`:
+Nearly all ClickHouse configuration lives inside `dbt/`:
 
-- **Named Collection com SASL (`redpanda_kafka`)**: criada/atualizada via hook `on-run-start` (`dbt/macros/clickhouse_setup.sql`) usando as `vars` do `dbt/dbt_project.yml` e `env_var()`.
-- **Databases (`kafka`, `bronze`, `silver`, `gold`)**: criados via dbt.
-- **Tabelas `ENGINE = Kafka` como `sources` dbt**: declaradas em um único `dbt/models/_kafka__sources.yml` (colunas, tópicos e consumer groups) com DDL criado automaticamente pelo hook `on-run-start` (`sync_kafka_source_tables`).
-- **Cadeia de Materialized Views & DLQ**: `kafka.* -> bronze.* -> silver.* -> gold.*` e `bronze_dlq` / `gold_cdc_eventos_minuto_agg` como modelos multi-MV.
-- **Macro CDC centralizada (`dbt/macros/cdc_helpers.sql`)**: evita repetição dos metadados CDC/Kafka e do cálculo de `cdc_version` na camada Bronze.
-- No servidor ClickHouse (`infra/clickhouse/users.d/access.xml`), fica apenas a permissão `named_collection_control` para o usuário admin.
+- **SASL Named Collection (`redpanda_kafka`)**: created and updated via the `on-run-start` hook (`dbt/macros/clickhouse_setup.sql`) using `dbt/dbt_project.yml` vars and `env_var()`.
+- **Databases (`kafka`, `bronze`, `silver`, `gold`)**: provisioned by dbt.
+- **`ENGINE = Kafka` tables as dbt `sources`**: declared in a single `dbt/models/_kafka__sources.yml` file (columns, topics, and consumer groups) with DDL automatically synced via `on-run-start` (`sync_kafka_source_tables`).
+- **Materialized View chain & DLQ**: `kafka.* -> bronze.* -> silver.* -> gold.*`, plus `bronze_dlq` and `gold_cdc_eventos_minuto_agg` implemented as multi-MV models.
+- **Shared CDC macro (`dbt/macros/cdc_helpers.sql`)**: centralizes Bronze CDC/Kafka metadata columns and monotonic `cdc_version` calculation.
+- On the ClickHouse server itself (`infra/clickhouse/users.d/access.xml`), only `named_collection_control` is granted to the admin user.
 
 ## Quickstart
 
-Pré-requisitos: Docker / Docker Compose, `uv` e `make`.
+Prerequisites: Docker / Docker Compose, `uv`, and `make`.
 
 ```bash
-# 1. Sobe tudo do zero: uv sync + infra Docker + dbt run + carga inicial Faker + status
+# 1. Full setup from scratch: uv sync + Docker infra + dbt run + initial Faker seed + status
 make bootstrap
 
-# 2. Inicia streaming contínuo (INSERT, UPDATE de status/nome e DELETE)
+# 2. Start continuous CDC streaming (INSERT, status/name UPDATE, and DELETE)
 make stream
 
-# 3. Em outro terminal, acompanha paridade Postgres vs ClickHouse + Top produtos Gold
+# 3. In another terminal, check Postgres vs ClickHouse parity and Gold top products
 make status
 
-# 4. Executa testes de qualidade dbt (inclui validação de DLQ vazia)
+# 4. Run dbt data quality tests (including empty DLQ assertion)
 make dbt-test
 ```
 
-## Principais Comandos (`make help`)
+## Main Commands (`make help`)
 
-| Comando | Descrição |
+| Command | Description |
 | --- | --- |
-| `make bootstrap` | Sobe tudo do zero: `setup` + `up` + `dbt-run` + `seed` + `status` |
-| `make up` / `make down` / `make clean` | Gerencia os contêineres (e volumes no `clean`) |
-| `make logs` | Acompanha logs (`make logs SERVICE=clickhouse`) |
-| `make dbt-run` | Aplica sources/tabelas Kafka e cadeia Bronze/Silver/Gold no ClickHouse (aceita `ARGS="--full-refresh --vars '{\"recreate_kafka_tables\": true}'"`) |
-| `make dbt-test` | Roda todos os 17 testes dbt (incluindo `assert_dlq_empty`) |
-| `make dbt-docs` | Gera e serve o grafo de linhagem (DAG) em `http://localhost:8088` |
-| `make seed` | Carga inicial com Faker (opcional: `make seed ARGS="--vendas 100"`) |
-| `make stream` | Eventos CDC contínuos (opcional: `make stream ARGS="--rate 5 --max-events 20"`) |
-| `make status` | Mostra status do Debezium, paridade Postgres/Bronze/Silver, DLQ e Gold |
-| `make psql` / `make clickhouse` | Abre shells SQL interativos |
+| `make bootstrap` | Full setup from scratch: `setup` + `up` + `dbt-run` + `seed` + `status` |
+| `make up` / `make down` / `make clean` | Manage containers (and volumes with `clean`) |
+| `make logs` | Follow container logs (`make logs SERVICE=clickhouse`) |
+| `make dbt-run` | Sync Kafka sources and Bronze/Silver/Gold models in ClickHouse (supports `ARGS="--full-refresh --vars '{\"recreate_kafka_tables\": true}'"`) |
+| `make dbt-test` | Run all 17 dbt data tests (including `assert_dlq_empty`) |
+| `make dbt-docs` | Generate and serve dbt documentation and lineage DAG at `http://localhost:8088` |
+| `make seed` | Run initial Faker batch load (optional: `make seed ARGS="--vendas 100"`) |
+| `make stream` | Run continuous Faker CDC events (optional: `make stream ARGS="--rate 5 --max-events 20"`) |
+| `make status` | Check Debezium status, Postgres/Bronze/Silver parity, DLQ, and Gold top products |
+| `make psql` / `make clickhouse` | Open interactive SQL shells |
 
-## Serviços Locais
+## Local Endpoints
 
 - **Redpanda Console**: `http://localhost:8080`
 - **Debezium Connect REST API**: `http://localhost:8083`

@@ -4,11 +4,11 @@ sources:
   - name: kafka
     schema: kafka
     description: >-
-      Tabelas ClickHouse ENGINE = Kafka conectadas aos topicos CDC do Redpanda.
-      O DDL e criado e mantido automaticamente pelo dbt via hook `on-run-start` (`clickhouse_bootstrap`).
+      ClickHouse ENGINE = Kafka tables connected to Redpanda CDC topics.
+      DDL is created and synced automatically by dbt via the `on-run-start` hook (`clickhouse_bootstrap`).
     tables:
       - name: kafka_clientes
-        description: "Stream CDC (JSONEachRow) do topico `public.clientes`."
+        description: "CDC stream (JSONEachRow) for the `public.clientes` topic."
         config:
           meta:
             kafka_topic: "public.clientes"
@@ -30,7 +30,7 @@ sources:
             data_type: LowCardinality(String)
 
       - name: kafka_produtos
-        description: "Stream CDC (JSONEachRow) do topico `public.produtos`."
+        description: "CDC stream (JSONEachRow) for the `public.produtos` topic."
         config:
           meta:
             kafka_topic: "public.produtos"
@@ -52,7 +52,7 @@ sources:
             data_type: LowCardinality(String)
 
       - name: kafka_vendas
-        description: "Stream CDC (JSONEachRow) do topico `public.vendas`."
+        description: "CDC stream (JSONEachRow) for the `public.vendas` topic."
         config:
           meta:
             kafka_topic: "public.vendas"
@@ -74,7 +74,7 @@ sources:
             data_type: LowCardinality(String)
 
       - name: kafka_venda_itens
-        description: "Stream CDC (JSONEachRow) do topico `public.venda_itens`."
+        description: "CDC stream (JSONEachRow) for the `public.venda_itens` topic."
         config:
           meta:
             kafka_topic: "public.venda_itens"

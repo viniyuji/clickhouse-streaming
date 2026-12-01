@@ -4,7 +4,7 @@ set -eu
 CONNECT_URL="${CONNECT_URL:-http://debezium:8083}"
 CONNECTOR_NAME="postgres-vendas-connector"
 
-echo "[debezium-init] Aguardando Kafka Connect API em ${CONNECT_URL}..."
+echo "[debezium-init] Waiting for Kafka Connect API at ${CONNECT_URL}..."
 until curl -sf "${CONNECT_URL}/connectors" >/dev/null 2>&1; do
   sleep 2
 done
@@ -40,7 +40,7 @@ PAYLOAD=$(cat <<EOF
 EOF
 )
 
-echo "[debezium-init] Registrando/atualizando conector '${CONNECTOR_NAME}'..."
+echo "[debezium-init] Registering/updating connector '${CONNECTOR_NAME}'..."
 HTTP_CODE=$(curl -sS -o /tmp/connector_resp.json -w "%{http_code}" \
   -X PUT \
   -H "Accept: application/json" \
@@ -52,12 +52,12 @@ cat /tmp/connector_resp.json
 echo ""
 
 if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-  echo "[debezium-init] ERRO ao registrar conector (HTTP ${HTTP_CODE})."
+  echo "[debezium-init] ERROR registering connector (HTTP ${HTTP_CODE})."
   exit 1
 fi
 
-echo "[debezium-init] Verificando status do conector..."
+echo "[debezium-init] Checking connector status..."
 sleep 2
 curl -sf "${CONNECT_URL}/connectors/${CONNECTOR_NAME}/status"
 echo ""
-echo "[debezium-init] Conector '${CONNECTOR_NAME}' configurado com sucesso!"
+echo "[debezium-init] Connector '${CONNECTOR_NAME}' configured successfully!"

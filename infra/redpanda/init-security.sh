@@ -4,7 +4,7 @@ set -euo pipefail
 ADMIN_API="redpanda:9644"
 BROKER="redpanda:9092"
 
-echo "[redpanda-init] Aguardando Redpanda Admin API ficar disponivel..."
+echo "[redpanda-init] Waiting for Redpanda Admin API..."
 until rpk cluster health --api-urls "$ADMIN_API" >/dev/null 2>&1; do
   sleep 2
 done
@@ -13,9 +13,9 @@ create_or_update_user() {
   local username="$1"
   local password="$2"
   if rpk security user list --api-urls "$ADMIN_API" 2>/dev/null | grep -qw "$username"; then
-    echo "[redpanda-init] Usuario '$username' ja existe."
+    echo "[redpanda-init] User '$username' already exists."
   else
-    echo "[redpanda-init] Criando usuario SASL SCRAM-SHA-256 '$username'..."
+    echo "[redpanda-init] Creating SASL SCRAM-SHA-256 user '$username'..."
     rpk security user create "$username" \
       --password "$password" \
       --mechanism scram-sha-256 \
@@ -23,7 +23,7 @@ create_or_update_user() {
   fi
 }
 
-# 1. Usuarios SASL SCRAM-SHA-256
+# 1. SASL SCRAM-SHA-256 users
 create_or_update_user "$REDPANDA_ADMIN_USER" "$REDPANDA_ADMIN_PASSWORD"
 create_or_update_user "$REDPANDA_DEBEZIUM_USER" "$REDPANDA_DEBEZIUM_PASSWORD"
 create_or_update_user "$REDPANDA_CLICKHOUSE_USER" "$REDPANDA_CLICKHOUSE_PASSWORD"
@@ -35,8 +35,8 @@ RPK_AUTH=(
   --sasl-mechanism SCRAM-SHA-256
 )
 
-# 2. ACLs de menor privilegio para o usuario Debezium (Kafka Connect)
-echo "[redpanda-init] Aplicando ACLs para usuario '$REDPANDA_DEBEZIUM_USER'..."
+# 2. Least-privilege ACLs for the Debezium (Kafka Connect) user
+echo "[redpanda-init] Applying ACLs for user '$REDPANDA_DEBEZIUM_USER'..."
 rpk security acl create "${RPK_AUTH[@]}" \
   --allow-principal "User:${REDPANDA_DEBEZIUM_USER}" \
   --operation all \
@@ -60,8 +60,8 @@ rpk security acl create "${RPK_AUTH[@]}" \
   --operation describe,create,idempotent_write \
   --cluster
 
-# 3. ACLs de menor privilegio para o usuario ClickHouse (consumidor somente leitura nos topicos CDC)
-echo "[redpanda-init] Aplicando ACLs para usuario '$REDPANDA_CLICKHOUSE_USER'..."
+# 3. Least-privilege ACLs for the ClickHouse user (read-only consumer on CDC topics)
+echo "[redpanda-init] Applying ACLs for user '$REDPANDA_CLICKHOUSE_USER'..."
 rpk security acl create "${RPK_AUTH[@]}" \
   --allow-principal "User:${REDPANDA_CLICKHOUSE_USER}" \
   --operation read,describe \
@@ -74,7 +74,7 @@ rpk security acl create "${RPK_AUTH[@]}" \
   --group "clickhouse_" \
   --resource-pattern-type prefixed
 
-# 4. Pre-criacao dos topicos CDC (garante que ClickHouse/dbt podem conectar imediatamente)
+# 4. Pre-create CDC topics so ClickHouse/dbt can subscribe immediately
 TOPICS=(
   "${DEBEZIUM_TOPIC_PREFIX}.public.clientes"
   "${DEBEZIUM_TOPIC_PREFIX}.public.produtos"
@@ -84,11 +84,11 @@ TOPICS=(
 
 for topic in "${TOPICS[@]}"; do
   if rpk topic list "${RPK_AUTH[@]}" | awk 'NR>1 {print $1}' | grep -qx "$topic"; then
-    echo "[redpanda-init] Topico '$topic' ja existe."
+    echo "[redpanda-init] Topic '$topic' already exists."
   else
-    echo "[redpanda-init] Criando topico '$topic'..."
+    echo "[redpanda-init] Creating topic '$topic'..."
     rpk topic create "$topic" "${RPK_AUTH[@]}" --partitions 1 --replicas 1
   fi
 done
 
-echo "[redpanda-init] Seguranca (SASL + ACLs) e topicos CDC configurados com sucesso!"
+echo "[redpanda-init] Security (SASL + ACLs) and CDC topics configured successfully!"

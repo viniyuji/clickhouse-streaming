@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspeciona o estado de ponta a ponta da plataforma (PostgreSQL -> Debezium -> ClickHouse)."""
+"""Inspect end-to-end pipeline status (PostgreSQL -> Debezium -> ClickHouse)."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def get_debezium_status() -> str:
             task_state = tasks[0].get("state", "NO_TASK") if tasks else "NO_TASK"
             return f"connector={conn_state}, task0={task_state}"
     except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
-        return f"ERRO ({exc})"
+        return f"ERROR ({exc})"
 
 
 def get_ch_client() -> clickhouse_connect.driver.Client:
@@ -65,12 +65,12 @@ def main() -> int:
     pg_counts = get_pg_counts()
     ch = get_ch_client()
 
-    table = Table(title="Paridade de Dados: PostgreSQL vs ClickHouse (Bronze / Silver)")
-    table.add_column("Entidade", style="cyan")
-    table.add_column("PostgreSQL (atual)", justify="right", style="white")
-    table.add_column("CH Bronze (eventos CDC)", justify="right", style="yellow")
-    table.add_column("CH Silver FINAL (ativos)", justify="right", style="green")
-    table.add_column("Paridade", justify="center")
+    table = Table(title="Data Parity: PostgreSQL vs ClickHouse (Bronze / Silver)")
+    table.add_column("Entity", style="cyan")
+    table.add_column("PostgreSQL (current)", justify="right", style="white")
+    table.add_column("CH Bronze (CDC events)", justify="right", style="yellow")
+    table.add_column("CH Silver FINAL (active)", justify="right", style="green")
+    table.add_column("Parity", justify="center")
 
     for entity in ("clientes", "produtos", "vendas", "venda_itens"):
         pg_n = pg_counts[entity]
@@ -101,9 +101,9 @@ def main() -> int:
     try:
         dlq_n = int(ch.command("SELECT count() FROM bronze.bronze_dlq"))
         dlq_style = "green" if dlq_n == 0 else "bold red"
-        console.print(f"\n[{dlq_style}]DLQ (bronze.bronze_dlq): {dlq_n} mensagens com erro[/{dlq_style}]")
+        console.print(f"\n[{dlq_style}]DLQ (bronze.bronze_dlq): {dlq_n} error messages[/{dlq_style}]")
     except ClickHouseError:
-        console.print("\n[dim]DLQ (bronze.bronze_dlq): ainda nao criada (rode 'make dbt-run').[/dim]")
+        console.print("\n[dim]DLQ (bronze.bronze_dlq): not created yet (run 'make dbt-run').[/dim]")
 
     try:
         rows = ch.query(
@@ -119,16 +119,16 @@ def main() -> int:
             """
         ).result_rows
         if rows:
-            gold_tbl = Table(title="Top 5 Produtos por Receita Liquida (gold.gold_faturamento_produto)")
-            gold_tbl.add_column("Produto", style="cyan")
-            gold_tbl.add_column("Itens Ativos", justify="right")
-            gold_tbl.add_column("Unidades", justify="right")
-            gold_tbl.add_column("Receita Liquida (R$)", justify="right", style="green")
+            gold_tbl = Table(title="Top 5 Products by Net Revenue (gold.gold_faturamento_produto)")
+            gold_tbl.add_column("Product", style="cyan")
+            gold_tbl.add_column("Active Items", justify="right")
+            gold_tbl.add_column("Units", justify="right")
+            gold_tbl.add_column("Net Revenue (BRL)", justify="right", style="green")
             for r in rows:
                 gold_tbl.add_row(str(r[0]), str(r[1]), str(r[2]), f"{float(r[3]):,.2f}")
             console.print("\n", gold_tbl)
     except ClickHouseError as exc:
-        console.print(f"\n[dim]Gold ainda nao disponivel ({exc}).[/dim]")
+        console.print(f"\n[dim]Gold layer not available yet ({exc}).[/dim]")
 
     return 0
 

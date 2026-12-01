@@ -16,7 +16,7 @@ clean-targets:
   - "dbt_packages"
 
 # ==============================================================================
-# Configuracoes centralizadas do ClickHouse mantidas 100% no dbt
+# Centralized ClickHouse configuration managed 100% in dbt
 # (Named Collection + SASL SCRAM-SHA-256 + Kafka Sources + TTL + MVs)
 # ==============================================================================
 vars:
@@ -35,7 +35,7 @@ vars:
   recreate_kafka_tables: false
   bronze_ttl_days: 30
 
-# Garante databases, Named Collection (SASL) e tabelas ENGINE = Kafka antes dos modelos
+# Ensure databases, SASL Named Collection, and ENGINE = Kafka tables exist before models run
 on-run-start:
   - "{{ clickhouse_bootstrap() }}"
 

@@ -2,22 +2,22 @@ version: 2
 
 models:
   - name: gold_cdc_eventos_minuto_agg
-    description: "Modelo multi-MV (SummingMergeTree) com throughput de eventos CDC por minuto e entidade."
+    description: "Multi-MV SummingMergeTree table tracking CDC event throughput per minute and entity."
   - name: gold_cdc_eventos_minuto
-    description: "View consolidada de throughput CDC (snapshots, inserts, updates, deletes) por minuto e entidade."
+    description: "Consolidated view of CDC throughput (snapshots, inserts, updates, deletes) per minute and entity."
   - name: gold_vendas_hora_agg
-    description: "Tabela AggregatingMergeTree alimentada em tempo real por MV sobre `silver_vendas`."
+    description: "AggregatingMergeTree table fed in real time by a Materialized View on `silver_vendas`."
   - name: gold_vendas_hora
-    description: "View analitica de vendas e clientes unicos por hora (usa *Merge sobre `gold_vendas_hora_agg`)."
+    description: "Analytical view of hourly sales and unique customers (uses *Merge over `gold_vendas_hora_agg`)."
   - name: gold_vendas_cliente_agg
-    description: "Tabela AggregatingMergeTree de vendas por cliente alimentada em tempo real."
+    description: "AggregatingMergeTree table of sales per customer fed in real time."
   - name: gold_vendas_cliente
-    description: "View analitica de vendas por cliente enriquecida via `silver_clientes FINAL`."
+    description: "Analytical view of sales per customer enriched via `silver_clientes FINAL`."
   - name: gold_itens_status_minuto_agg
-    description: "Tabela SummingMergeTree de eventos de itens por minuto, status e produto."
+    description: "SummingMergeTree table of item events per minute, status, and product."
   - name: gold_itens_status_minuto
-    description: "View consolidada de eventos de itens por minuto e status enriquecida via `silver_produtos FINAL`."
+    description: "Consolidated view of item events per minute and status enriched via `silver_produtos FINAL`."
   - name: gold_faturamento_produto
-    description: "View analitica exata (pos-UPDATE/DELETE via FINAL) de faturamento por produto."
+    description: "Exact analytical view (post-UPDATE/DELETE via FINAL) of revenue per product."
   - name: gold_faturamento_diario
-    description: "View analitica exata (pos-UPDATE/DELETE via FINAL) de faturamento diario por status."
+    description: "Exact analytical view (post-UPDATE/DELETE via FINAL) of daily revenue by status."
