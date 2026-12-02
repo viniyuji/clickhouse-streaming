@@ -9,6 +9,8 @@ until curl -sf "${CONNECT_URL}/connectors" >/dev/null 2>&1; do
   sleep 2
 done
 
+# Emits the native Debezium CDC envelope (before, after, op, source, ts_ms)
+# so ClickHouse Materialized Views can compute event-driven +after / -before retractions.
 PAYLOAD=$(cat <<EOF
 {
   "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
@@ -30,12 +32,7 @@ PAYLOAD=$(cat <<EOF
   "key.converter": "org.apache.kafka.connect.json.JsonConverter",
   "key.converter.schemas.enable": "false",
   "value.converter": "org.apache.kafka.connect.json.JsonConverter",
-  "value.converter.schemas.enable": "false",
-  "transforms": "unwrap",
-  "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
-  "transforms.unwrap.drop.tombstones": "true",
-  "transforms.unwrap.delete.handling.mode": "rewrite",
-  "transforms.unwrap.add.fields": "op,source.ts_ms,ts_ms"
+  "value.converter.schemas.enable": "false"
 }
 EOF
 )

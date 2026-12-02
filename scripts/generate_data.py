@@ -212,7 +212,11 @@ def run_seed(args: argparse.Namespace, fake: Faker) -> None:
                 insert_cliente(cur, fake, stats)
             for _ in range(args.produtos):
                 insert_produto(cur, fake, stats)
+        # Commit reference dimensions first so streaming joins see customer/product names
+        conn.commit()
+        time.sleep(2.0)
 
+        with conn.cursor() as cur:
             cliente_ids = load_existing_ids(cur, "clientes")
             produto_ids = load_existing_ids(cur, "produtos")
 
@@ -221,7 +225,7 @@ def run_seed(args: argparse.Namespace, fake: Faker) -> None:
 
             now = datetime.now(UTC)
             for _ in range(args.vendas):
-                # Spread sales over the last 48h to populate hourly/daily aggregations
+                # Spread sales over the last 48h to populate daily aggregations
                 offset_seconds = random.randint(0, 48 * 3600)
                 data_venda = now - timedelta(seconds=offset_seconds)
                 insert_venda_com_itens(cur, cliente_ids, produto_ids, stats, data_venda=data_venda)

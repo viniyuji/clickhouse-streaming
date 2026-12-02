@@ -32,7 +32,9 @@ clean: ## Stop containers and remove volumes (full reset)
 logs: ## Follow container logs (optional: SERVICE=clickhouse)
 	docker compose logs -f $(SERVICE)
 
-bootstrap: setup up dbt-run seed ## Full setup from scratch (setup + up + dbt-run + seed + status)
+bootstrap: setup up dbt-run ## Full setup from scratch (setup + up + dbt-run + seed + status)
+	@sleep 2
+	@$(MAKE) seed
 	@sleep 3
 	@$(MAKE) status
 
