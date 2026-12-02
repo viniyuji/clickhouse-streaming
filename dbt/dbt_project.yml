@@ -23,9 +23,10 @@ vars:
   redpanda_broker: "{{ env_var('REDPANDA_INTERNAL_BROKER', 'redpanda:9092') }}"
   debezium_topic_prefix: "{{ env_var('DEBEZIUM_TOPIC_PREFIX', 'cdc') }}"
   kafka_named_collection: "redpanda_kafka"
-  kafka_format: "JSONEachRow"
+  kafka_format: "JSONAsString"
   kafka_num_consumers: 1
   kafka_max_block_size: 1048576
+  kafka_flush_interval_ms: 1000
   kafka_handle_error_mode: "stream"
   kafka_security_protocol: "sasl_plaintext"
   kafka_sasl_mechanism: "SCRAM-SHA-256"

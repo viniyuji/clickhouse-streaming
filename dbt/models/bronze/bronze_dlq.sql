@@ -10,20 +10,20 @@
     )
 }}
 
--- Multi-MV model: creates the target table `bronze.bronze_dlq` and 4 Materialized Views
--- (`bronze_dlq_clientes`, `bronze_dlq_produtos`, `bronze_dlq_vendas`, `bronze_dlq_venda_itens`)
--- capturing parse errors when `kafka_handle_error_mode = 'stream'`.
+-- Multi-MV model: creates target table `bronze.bronze_dlq` and 4 Materialized Views
+-- capturing Kafka read errors or invalid JSON payloads across all CDC topics.
 {%- for entity in ['clientes', 'produtos', 'vendas', 'venda_itens'] %}
 -- {{ entity }}:begin
 SELECT
     toLowCardinality(_topic) AS kafka_topic,
     toInt32(_partition) AS kafka_partition,
     toInt64(_offset) AS kafka_offset,
-    _raw_message AS raw_message,
-    _error AS error_message,
+    if(length(_error) > 0, _raw_message, raw) AS raw_message,
+    if(length(_error) > 0, _error, 'Invalid JSON payload') AS error_message,
     now64(3, 'UTC') AS ingested_at
 FROM {{ source('kafka', 'kafka_' ~ entity) }}
 WHERE length(_error) > 0
+   OR NOT isValidJSON(raw)
 -- {{ entity }}:end
 {%- if not loop.last %}
 UNION ALL

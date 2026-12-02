@@ -10,6 +10,7 @@
             kafka_format = '{{ var("kafka_format", "JSONEachRow") }}',
             kafka_num_consumers = {{ var('kafka_num_consumers', 1) }},
             kafka_max_block_size = {{ var('kafka_max_block_size', 1048576) }},
+            kafka_flush_interval_ms = {{ var('kafka_flush_interval_ms', 1000) }},
             kafka_handle_error_mode = '{{ var("kafka_handle_error_mode", "stream") }}',
             `kafka.security_protocol` = '{{ var("kafka_security_protocol", "sasl_plaintext") }}',
             `kafka.sasl_mechanism` = '{{ var("kafka_sasl_mechanism", "SCRAM-SHA-256") }}',

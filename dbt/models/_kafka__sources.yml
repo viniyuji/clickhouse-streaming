@@ -4,101 +4,45 @@ sources:
   - name: kafka
     schema: kafka
     description: >-
-      ClickHouse ENGINE = Kafka tables connected to Redpanda CDC topics.
-      DDL is created and synced automatically by dbt via the `on-run-start` hook (`clickhouse_bootstrap`).
+      ClickHouse ENGINE = Kafka tables consuming raw Debezium CDC envelopes (before/after/op)
+      as JSONAsString from Redpanda. DDL is managed automatically by dbt via `on-run-start`.
     tables:
       - name: kafka_clientes
-        description: "CDC stream (JSONEachRow) for the `public.clientes` topic."
+        description: "Raw Debezium CDC envelope stream for `public.clientes`."
         config:
           meta:
             kafka_topic: "public.clientes"
             kafka_group_name: "clickhouse_clientes_consumer"
         columns:
-          - name: id
-            data_type: Int64
-          - name: nome
+          - name: raw
             data_type: String
-          - name: documento
-            data_type: String
-          - name: __op
-            data_type: LowCardinality(String)
-          - name: __source_ts_ms
-            data_type: Int64
-          - name: __ts_ms
-            data_type: Int64
-          - name: __deleted
-            data_type: LowCardinality(String)
 
       - name: kafka_produtos
-        description: "CDC stream (JSONEachRow) for the `public.produtos` topic."
+        description: "Raw Debezium CDC envelope stream for `public.produtos`."
         config:
           meta:
             kafka_topic: "public.produtos"
             kafka_group_name: "clickhouse_produtos_consumer"
         columns:
-          - name: id
-            data_type: Int64
-          - name: nome
+          - name: raw
             data_type: String
-          - name: cod_barras
-            data_type: String
-          - name: __op
-            data_type: LowCardinality(String)
-          - name: __source_ts_ms
-            data_type: Int64
-          - name: __ts_ms
-            data_type: Int64
-          - name: __deleted
-            data_type: LowCardinality(String)
 
       - name: kafka_vendas
-        description: "CDC stream (JSONEachRow) for the `public.vendas` topic."
+        description: "Raw Debezium CDC envelope stream for `public.vendas`."
         config:
           meta:
             kafka_topic: "public.vendas"
             kafka_group_name: "clickhouse_vendas_consumer"
         columns:
-          - name: id
-            data_type: Int64
-          - name: cliente_id
-            data_type: Int64
-          - name: data_venda
+          - name: raw
             data_type: String
-          - name: __op
-            data_type: LowCardinality(String)
-          - name: __source_ts_ms
-            data_type: Int64
-          - name: __ts_ms
-            data_type: Int64
-          - name: __deleted
-            data_type: LowCardinality(String)
 
       - name: kafka_venda_itens
-        description: "CDC stream (JSONEachRow) for the `public.venda_itens` topic."
+        description: "Raw Debezium CDC envelope stream for `public.venda_itens`."
         config:
           meta:
             kafka_topic: "public.venda_itens"
             kafka_group_name: "clickhouse_venda_itens_consumer"
         columns:
-          - name: id
-            data_type: Int64
-          - name: venda_id
-            data_type: Int64
-          - name: produto_id
-            data_type: Int64
-          - name: valor
+          - name: raw
             data_type: String
-          - name: desconto
-            data_type: String
-          - name: quantidade
-            data_type: Int32
-          - name: status
-            data_type: LowCardinality(String)
-          - name: __op
-            data_type: LowCardinality(String)
-          - name: __source_ts_ms
-            data_type: Int64
-          - name: __ts_ms
-            data_type: Int64
-          - name: __deleted
-            data_type: LowCardinality(String)

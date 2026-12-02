@@ -11,9 +11,12 @@
 }}
 
 SELECT
-    id,
-    cliente_id,
-    parseDateTime64BestEffortOrZero(data_venda, 6, 'UTC') AS data_venda,
+    JSONExtractInt({{ cdc_effective_row_json() }}, 'id') AS id,
+    JSONExtractInt({{ cdc_effective_row_json() }}, 'cliente_id') AS cliente_id,
+    parseDateTime64BestEffortOrZero(
+        JSONExtractString({{ cdc_effective_row_json() }}, 'data_venda'), 6, 'UTC'
+    ) AS data_venda,
     {{ cdc_bronze_metadata() }}
 FROM {{ source('kafka', 'kafka_vendas') }}
 WHERE length(_error) = 0
+  AND isValidJSON(raw)

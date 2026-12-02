@@ -1,23 +1,25 @@
 version: 2
 
 models:
-  - name: gold_cdc_eventos_minuto_agg
-    description: "Multi-MV SummingMergeTree table tracking CDC event throughput per minute and entity."
-  - name: gold_cdc_eventos_minuto
-    description: "Consolidated view of CDC throughput (snapshots, inserts, updates, deletes) per minute and entity."
-  - name: gold_vendas_hora_agg
-    description: "AggregatingMergeTree table fed in real time by a Materialized View on `silver_vendas`."
-  - name: gold_vendas_hora
-    description: "Analytical view of hourly sales and unique customers (uses *Merge over `gold_vendas_hora_agg`)."
-  - name: gold_vendas_cliente_agg
-    description: "AggregatingMergeTree table of sales per customer fed in real time."
-  - name: gold_vendas_cliente
-    description: "Analytical view of sales per customer enriched via `silver_clientes FINAL`."
-  - name: gold_itens_status_minuto_agg
-    description: "SummingMergeTree table of item events per minute, status, and product."
-  - name: gold_itens_status_minuto
-    description: "Consolidated view of item events per minute and status enriched via `silver_produtos FINAL`."
-  - name: gold_faturamento_produto
-    description: "Exact analytical view (post-UPDATE/DELETE via FINAL) of revenue per product."
-  - name: gold_faturamento_diario
-    description: "Exact analytical view (post-UPDATE/DELETE via FINAL) of daily revenue by status."
+  - name: gold_vendas_detalhadas
+    description: >-
+      Event-driven Materialized View (ReplacingMergeTree) joining all 4 domain tables
+      (`venda_itens`, `vendas`, `clientes`, `produtos`) at the item grain.
+    columns:
+      - name: item_id
+        tests:
+          - not_null
+      - name: venda_id
+        tests:
+          - not_null
+      - name: cliente_id
+        tests:
+          - not_null
+      - name: produto_id
+        tests:
+          - not_null
+
+  - name: gold_faturamento_produto_dia
+    description: >-
+      Event-driven multi-MV (SummingMergeTree) aggregating `gold_vendas_detalhadas` by
+      `(data_venda_dia, produto_id)` using +after / -before retractions.

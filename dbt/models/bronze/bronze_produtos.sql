@@ -11,9 +11,10 @@
 }}
 
 SELECT
-    id,
-    nome,
-    cod_barras,
+    JSONExtractInt({{ cdc_effective_row_json() }}, 'id') AS id,
+    JSONExtractString({{ cdc_effective_row_json() }}, 'nome') AS nome,
+    JSONExtractString({{ cdc_effective_row_json() }}, 'cod_barras') AS cod_barras,
     {{ cdc_bronze_metadata() }}
 FROM {{ source('kafka', 'kafka_produtos') }}
 WHERE length(_error) = 0
+  AND isValidJSON(raw)
